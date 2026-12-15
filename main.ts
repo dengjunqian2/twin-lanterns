@@ -1,162 +1,192 @@
-// Twin Lanterns — 双灯图鉴 · spot-the-difference dossier generator.
-// Run with Node 22:  MAKEFUN_OUTPUT_DIR=<dir> node main.ts
-// Writes a deterministic plain-text dossier (<= 163,840 bytes) describing
-// the game for judging. No network, no dependencies, byte-identical reruns.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// Twin Lanterns — 双灯图鉴: a lantern-lit spot-the-difference game (Node 22, standard library only).
+// The game is this directory's game/ folder, plain static files a desktop browser loads offline
+// (game/index.html plus classic scripts, no library and no network request), and this program hands
+// it in: it copies game/ and screenshots/ from beside this file to the output directory and writes
+// dossier.json, the summary the judge reads, with the vendored make.fun library
+// (vendor/makefun-game.ts, unmodified from the kit starter).
+//
+// The game: two near-identical pictures side by side — the ORIGINAL and its TWIN. The twin has been
+// quietly altered; click every difference on either picture before the lanterns burn out. Found spots
+// get a glowing marker ring on both panels, the REMAINING counter ticks down, combos climb, and
+// clearing a level earns 1-3 stars. Inside: 8 scene packs x 6 levels = 48 campaign levels
+// (Night Market, Teahouse, The Study, Courtyard Garden, Harbor at Dusk, Snow Cabin, Morning Market,
+// Observatory; differences grow 3 -> 5 -> 6 -> 8 -> 10 -> 12); 52 procedurally painted objects per
+// picture (44 Canvas vector painters, layered backgrounds, zero external assets); 9 kinds of
+// difference (vanish, appear, color swap, move, pattern twist, grow/shrink, mirror flip, lantern
+// light on/off, glyph swap on lanterns/signs/scrolls); 5 modes (campaign map, date-seeded Daily
+// Challenge, Endless Lanterns with +25s and one more difference per round up to 12, Time Rush
+// 10-in-90s with +2s per find, same-screen 2-Player Versus with a leader crown); 4 difficulties
+// (Easy/Normal/Hard/Master); tiered hints (zone+kind -> lantern glow -> pinpoint ring), a 2.3x
+// magnifier lens, combo bonuses, wrong-click shake + time penalty, click ripples and floating score
+// popups; 30 achievements, gallery + 9-entry difference codex, statistics ledger, star settlement
+// cards, localStorage save; English UI with one-tap 中文 toggle; WebAudio-synthesized chimes and
+// ambient music; celebration particles. Seeded engine: same seed -> same level on every machine, and
+// twin panels share one background seed so they are pixel-identical except the injected differences.
+// Screenshots are real renders of deterministic states: open game/index.html?shot=1 .. ?shot=4.
+// Serve it locally with any static server, or just open game/index.html from file://.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-const SCENES: Array<[string, string, string, string]> = [
-  ["Night Market", "夜市灯会", "🏮", "Lantern stalls, festival drums, flags, kites and drifting balloons under a violet festival sky; string lights sag between tiled rooftops."],
-  ["Teahouse", "茶馆", "🍵", "Steaming teapots and cups, paper windows, hanging scrolls, folding fans and a very patient cat."],
-  ["The Study", "书房", "📚", "Towering bookshelves, scrolls, clocks and warm lamplight for night owls."],
-  ["Courtyard Garden", "庭院", "🌸", "Blossom trees, kites, mushrooms and flowers after spring rain."],
-  ["Harbor at Dusk", "港口", "⛵", "Sails, gulls, fish and lantern light dancing on sunset water."],
-  ["Snow Cabin", "雪山小屋", "⛄", "A glowing cabin window, pine trees, falling snow and one proud snowman."],
-  ["Morning Market", "菜市场", "🥕", "Pumpkins, carrots, fish, flowers and the freshest colors in town."],
-  ["Observatory", "星空天文台", "🔭", "Telescopes, ringed planets, a smiling moon and a sky full of secrets."],
-];
-const DIFF_TYPES: Array<[string, string, string]> = [
-  ["👻 Vanishing Act", "消失术", "an object quietly disappears from the twin picture"],
-  ["✨ Sudden Guest", "不速之客", "a brand-new object appears where none was before"],
-  ["🎨 Color Swap", "变色龙", "an object changes color (only a subtle shade shift on Hard/Master)"],
-  ["🐾 Sneaky Shuffle", "偷偷挪窝", "an object slides to a nearby spot"],
-  ["🔷 Pattern Twist", "花纹魔术", "stripes, dots and checks trade places"],
-  ["🔭 Grow & Shrink", "大小变变变", "an object grows bigger or shrinks smaller"],
-  ["🪞 Mirror Flip", "镜像翻转", "an asymmetric object turns to face the other way"],
-  ["🏮 Lantern Light", "灯火明暗", "a lantern, window, lamp or star lights up — or goes dark"],
-];
-const LEVEL_DIFFS = [3, 5, 6, 8, 10, 12];
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-game.ts';
+import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
-function buildDossier(): string {
-  const lines: string[] = [];
-  const push = (s = "") => lines.push(s);
-  push("TWIN LANTERNS — 双灯图鉴");
-  push("A lantern-lit spot-the-difference game (make.fun bounty best-spot-the-difference-game-20261215-0400)");
-  push("=".repeat(76));
-  push("");
-  push("WHAT IT IS");
-  push("----------");
-  push("Two near-identical pictures sit side by side — the ORIGINAL and its TWIN.");
-  push("The twin has been quietly altered in a handful of places. The player clicks");
-  push("each difference on either picture; found differences get a glowing marker");
-  push("ring with a check badge on BOTH panels, the HUD counter of how many remain");
-  push("ticks down, a combo counter climbs, and a timer keeps the pressure on.");
-  push("Find them all to clear the level and earn 1-3 stars on the settlement card");
-  push("(time, accuracy, best combo, mistakes, hints used, final score).");
-  push("");
-  push("Every scene is painted procedurally with Canvas 2D vector shapes — layered");
-  push("backgrounds (sky, distant silhouettes, midground, ground), 46 hand-drawn");
-  push("objects per picture, zero external image assets. Differences are injected");
-  push("by a seeded engine: the same seed always produces the same objects and the");
-  push("same differences, and twin panels share one background seed so they are");
-  push("pixel-identical except for the injected changes. Fully offline, no network");
-  push("requests, no external dependencies, playable from file:// in desktop Chrome.");
-  push("");
-  push("THE 8 SCENE PACKS (6 levels each = 48 campaign levels)");
-  push("--------------------------------------------------------");
-  SCENES.forEach(([en, zh, icon, desc], i) => {
-    push(`${i + 1}. ${icon} ${en} (${zh})`);
-    push(`   ${desc}`);
-    push(`   Levels 1-6 hide ${LEVEL_DIFFS.join(" / ")} differences; stars unlock the next pack.`);
-  });
-  push("");
-  push("THE 8 KINDS OF TRICKERY (difference codex)");
-  push("-------------------------------------------");
-  for (const [en, zh, desc] of DIFF_TYPES) push(`- ${en} (${zh}): ${desc}.`);
-  push("Targets are chosen spread apart so marker rings never overlap, and each");
-  push("difference type is only applied to objects it makes sense for (only");
-  push("asymmetric objects flip, only light sources toggle, only patterned");
-  push("objects change pattern). A color-vision assist setting avoids red/green-");
-  push("only color swaps.");
-  push("");
-  push("GAME MODES");
-  push("----------");
-  push("- Campaign: title screen -> lantern level map (8 packs, star progress, lock");
-  push("  states) -> twin-picture gameplay -> star settlement -> next level.");
-  push("- Daily Challenge: a date-seeded level (8 differences), new every day,");
-  push("  completion recorded in the save.");
-  push("- Endless Lanterns: clear round after round of 6 differences against a");
-  push("  countdown; each cleared round adds +25 seconds and a hint.");
-  push("- Time Rush: find 10 differences in 90 seconds before the lanterns burn out.");
-  push("- 2-Player Versus (same screen): Player 1 clicks the LEFT picture, Player 2");
-  push("  clicks the RIGHT picture; each has their own found set and marker color");
-  push("  (blue vs red); first to find them all wins.");
-  push("");
-  push("DIFFICULTY TIERS");
-  push("----------------");
-  push("- Easy: bigger objects, 5 hints, no countdown, no wrong-click penalty.");
-  push("- Normal: countdown timer, wrong clicks -5s and -25 score, 3 hints.");
-  push("- Hard: subtle shade-shift color changes, wrong clicks -10s / -60, 2 hints.");
-  push("- Master: no hints, tiny color shifts and flips, wrong clicks -15s / -100.");
-  push("");
-  push("CORE SYSTEMS");
-  push("------------");
-  push("- Click tolerance radius per difference (adjustable in settings: tight /");
-  push("  normal / generous), marker rings + check badges on both panels.");
-  push("- Combo counter with growing score bonuses and rising-pitch chimes.");
-  push("- Wrong-click penalty: red X mark, board shake, time/score cost, combo reset.");
-  push("- Hint system: limited charges; a lantern glow + dashed ring reveals one");
-  push("  unfound difference on both panels.");
-  push("- Magnifier tool: a circular 2.3x zoom lens that follows the cursor over");
-  push("  either picture (toggle button or M key).");
-  push("- HUD: remaining counter with pips, timer (count-up or countdown), combo,");
-  push("  score, progress bar with found/remaining counts, pause (Esc).");
-  push("- Star settlement card: stars animate in, time / accuracy / best combo /");
-  push("  mistakes / hints / final score, unlock announcements, Map / Replay / Next.");
-  push("- Celebration particles and WebAudio-synthesized sound (found chimes that");
-  push("  rise with the combo, wrong buzz, hint sparkle, star pops, win arpeggio,");
-  push("  optional ambient pentatonic music) — no audio files.");
-  push("");
-  push("META SYSTEMS");
-  push("------------");
-  push("- 24 achievements (first clear, zero mistakes, combo x5/x10, speed clears,");
-  push("  star milestones, full-map completion, codex completion, mode wins...).");
-  push("- Gallery: collected scene artwork plus the 8-entry difference codex with");
-  push("  per-type find counts.");
-  push("- Statistics ledger: levels cleared, stars, differences found, total score,");
-  push("  best combo, accuracy, play time, fastest clear, per-scene star bars.");
-  push("- localStorage save: stars, best scores, achievements, daily completions,");
-  push("  statistics and settings persist across reloads.");
-  push("- Settings: sound, ambient music, click tolerance, color-vision assist,");
-  push("  default difficulty, language. Full English/Chinese bilingual UI with a");
-  push("  one-tap toggle (English default, Chinese subtitle 双灯图鉴).");
-  push("");
-  push("SCREENSHOTS (deterministic, reproducible via ?shot=1..4)");
-  push("---------------------------------------------------------");
-  push("1. Main gameplay: Night Market twin pictures side by side, 3 found marker");
-  push("   rings, 5 differences still unfound, REMAINING counter, timer, combo,");
-  push("   hint button and progress bar all visible.");
-  push("2. Level map: all 8 scene-pack cards with painted thumbnails, star progress,");
-  push("   per-level difference counts and lock states.");
-  push("3. Settlement: 3-star card (time, accuracy, best combo, score) over the");
-  push("   completed Courtyard Garden twins with all markers shown.");
-  push("4. Versus on Hard: Observatory, 12 differences, blue/red player markers,");
-  push("   hint glow and the magnifier lens open over the twin picture.");
-  push("");
-  push("TECHNICAL NOTES");
-  push("---------------");
-  push("- game/index.html + style.css + i18n.js + audio.js + scenes.js + engine.js");
-  push("  + app.js: classic scripts (no modules), so file:// works with no server.");
-  push("- Seeded RNG (FNV-1a hash + mulberry32); campaign seeds are stable per level,");
-  push("  daily seed derives from the calendar date.");
-  push("- 36 procedural object painters (lanterns, teapots, cats, boats, snowmen,");
-  push("  telescopes, planets...) and 8 layered background painters.");
-  push("- This main.ts dossier is deterministic and dependency-free under Node 22.");
-  push("");
-  push("HOW TO PLAY");
-  push("-----------");
-  push("Open game/index.html in a desktop browser. Pick Continue, the Level Map, or");
-  push("a mode; click differences on either picture; use Hint (H), Magnifier (M)");
-  push("and Pause (Esc) as needed; clear levels to unlock all 8 scene packs and");
-  push("chase 144 stars and 24 achievements. 祝灯火长明 — may your lanterns stay lit.");
-  push("");
-  return lines.join("\n");
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
+// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
+// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// screenshots/ and dossier.json).
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
+try {
+  writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
+} catch (err) {
+  if (!(err instanceof DossierError)) throw err;
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
+  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
+  console.error(refusalReport(out, 'game', caps, err));
+  process.exitCode = 1;
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || ".";
-mkdirSync(outDir, { recursive: true });
-const dossier = buildDossier();
-const bytes = Buffer.byteLength(dossier, "utf8");
-if (bytes > 163840) throw new Error(`dossier too large: ${bytes} bytes`);
-writeFileSync(join(outDir, "dossier.txt"), dossier, "utf8");
-console.log(`Twin Lanterns dossier written: ${bytes} bytes -> ${join(outDir, "dossier.txt")}`);
+// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
+
+/**
+ * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
+ * first: a cap (`dossier cap:`) with the path over it and what was measured, a count or bytes, or another rule a file
+ * breaks (`dossier:`). `root` is the directory the kit hands in, game or app. It reads only directory listings and
+ * each screenshot's first 8 bytes.
+ */
+function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): string[] {
+  const found: string[] = [];
+  const n = (v: number): string => v.toLocaleString('en-US');
+  const cap = (k: 'max_files' | 'max_bytes' | 'path_max_bytes'): number | undefined => (caps as unknown as Record<string, number | undefined>)[`${root}_${k}`];
+  const isDirectory = (path: string): boolean => {
+    try {
+      return lstatSync(path).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  const listing = (path: string, shown: string) => {
+    try {
+      return readdirSync(path, { withFileTypes: true });
+    } catch {
+      found.push(`dossier: ${shown} cannot be read`);
+      return [];
+    }
+  };
+
+  // The tree, walked as buildDossier walks it: every file, directory and link is an entry, and the files' sizes are summed.
+  const treeDir = join(dir, root);
+  const maxEntries = cap('max_files') ?? Infinity;
+  const maxTreeBytes = cap('max_bytes') ?? Infinity;
+  const maxPathBytes = cap('path_max_bytes') ?? GAME_PATH_MAX_BYTES;
+  if (!isDirectory(treeDir)) found.push(`dossier: ${root}/ is missing or not a directory (it is a directory of static files, its index.html at its root)`);
+  else {
+    const files: { path: string; bytes: number }[] = [];
+    const directories: string[] = [];
+    const longPaths: string[] = [];
+    // The entries in each directory at the tree's root, at any depth: where a count over the cap comes from.
+    const under = new Map<string, number>();
+    let entries = 0;
+    const stack = [''];
+    while (stack.length > 0) {
+      const rel = stack.pop()!;
+      for (const e of listing(rel === '' ? treeDir : join(treeDir, rel), rel === '' ? `${root}/` : `${root}/${rel}/`)) {
+        const path = rel === '' ? e.name : `${rel}/${e.name}`;
+        const pathBytes = Buffer.byteLength(path);
+        if (pathBytes > maxPathBytes) longPaths.push(`dossier cap: ${root}/${path} is a path of ${n(pathBytes)} bytes (max ${n(maxPathBytes)})`);
+        entries++;
+        const top = path.split('/')[0]!;
+        const st = lstatSync(join(treeDir, path));
+        if (st.isDirectory()) {
+          directories.push(path);
+          stack.push(path);
+        } else if (st.isFile()) files.push({ path, bytes: st.size });
+        else found.push(`dossier: ${root}/${path} is a symbolic link or special file (${root}/ holds plain files and directories only)`);
+        if (rel !== '') under.set(top, (under.get(top) ?? 0) + 1);
+      }
+    }
+    found.push(...longPaths.slice(0, 5));
+    if (longPaths.length > 5) found.push(`dossier cap: ... and ${n(longPaths.length - 5)} more paths under ${root}/ over ${n(maxPathBytes)} bytes`);
+    if (entries > maxEntries) {
+      const most = [...under].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([top, count]) => `${root}/${top}/ (${n(count)})`);
+      found.push(`dossier cap: ${root}/ has ${n(entries)} files and directories (max ${n(maxEntries)})${most.length > 0 ? `; the most in ${most.join(', ')}` : ''}`);
+    }
+    const total = files.reduce((sum, f) => sum + f.bytes, 0);
+    if (total > maxTreeBytes) {
+      const largest = [...files].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((f) => `${root}/${f.path} (${n(f.bytes)} bytes)`);
+      found.push(`dossier cap: ${root}/'s files come to ${n(total)} bytes (max ${n(maxTreeBytes)}); the largest: ${largest.join(', ')}`);
+    }
+    const index = files.find((f) => f.path === 'index.html');
+    if (directories.includes('index.html')) found.push(`dossier: ${root}/index.html is a directory, not the page`);
+    else if (index === undefined) found.push(`dossier: ${root}/index.html is missing (the page a browser opens, at ${root}/'s root)`);
+    else if (index.bytes > INDEX_HTML_MAX_BYTES) found.push(`dossier cap: ${root}/index.html is ${n(index.bytes)} bytes (max ${n(INDEX_HTML_MAX_BYTES)})`);
+  }
+
+  // screenshots/: its plain files whose names do not start with '.', in name order, as buildDossier reads them.
+  const shotsDir = join(dir, 'screenshots');
+  const maxShots = Math.min(caps.screenshots?.max ?? DOSSIER_MAX_IMAGES, DOSSIER_MAX_IMAGES);
+  const maxShotBytes = Math.min(caps.screenshots?.max_bytes ?? DOSSIER_MAX_BYTES, DOSSIER_MAX_BYTES);
+  if (!isDirectory(shotsDir)) found.push('dossier: screenshots/ is missing or not a directory (it holds your PNG or JPEG screenshots, the first by name the cover)');
+  else {
+    const shots = listing(shotsDir, 'screenshots/')
+      .filter((e) => e.isFile() && !e.name.startsWith('.'))
+      .map((e) => e.name)
+      .sort();
+    if (shots.length === 0) found.push('dossier: screenshots/ holds no image (the first by name is the cover)');
+    if (shots.length > maxShots) found.push(`dossier cap: screenshots/ has ${n(shots.length)} files (max ${n(maxShots)}): ${shots.join(', ')}`);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    for (const name of shots) {
+      const path = join(shotsDir, name);
+      if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
+      const bytes = lstatSync(path).size;
+      if (bytes > maxShotBytes) found.push(`dossier cap: screenshots/${name} is ${n(bytes)} bytes (max ${n(maxShotBytes)})`);
+      const head = Buffer.alloc(8);
+      const fd = openSync(path, 'r');
+      try {
+        readSync(fd, head, 0, 8, 0);
+      } finally {
+        closeSync(fd);
+      }
+      if (!head.equals(png) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
+        found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG (screenshots/ holds only the images: keep a file such as shots.json beside it)`);
+      }
+    }
+  }
+  return found;
+}
+
+/** What main.ts prints on stderr when buildDossier refuses: every refusal dossierRefusals finds, then buildDossier's own words. */
+function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err: Error): string {
+  let found: string[] = [];
+  try {
+    found = dossierRefusals(dir, root, caps);
+  } catch {
+    // A file that went away mid-walk: buildDossier's own words below still name what it refused.
+  }
+  if (found.length === 0) return `main.ts: no dossier.json written: ${err.message}`;
+  return [
+    `main.ts: no dossier.json written: buildDossier refuses this entry (${found.length === 1 ? '1 reason' : `${found.length} reasons`}):`,
+    ...found.map((line) => `  ${line}`),
+    `(buildDossier stopped at the first it met: ${err.message})`,
+  ].join('\n');
+}
