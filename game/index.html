@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Lanterns — Spot the Difference 双灯图鉴</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bg-glow"></div>
+<div id="app">
+
+  <!-- ============ TITLE ============ -->
+  <section id="screen-title" class="screen active">
+    <div class="title-wrap">
+      <div class="lantern-row" id="title-lanterns"></div>
+      <h1 class="game-title">TWIN LANTERNS</h1>
+      <div class="game-subtitle">双 灯 图 鉴 · Spot the Difference</div>
+      <p class="tagline" data-i18n="tagline">Two pictures, one lantern-lit world — find every tiny change hiding in the twin scenes.</p>
+      <div class="title-preview">
+        <canvas id="preview-left" width="360" height="240"></canvas>
+        <div class="vs-badge">≈</div>
+        <canvas id="preview-right" width="360" height="240"></canvas>
+      </div>
+      <nav class="title-menu">
+        <button class="btn btn-hero" id="btn-continue" data-i18n="continue">▶ Continue Journey</button>
+        <button class="btn" id="btn-map" data-i18n="levelMap">🗺 Level Map · 48 Levels</button>
+        <button class="btn" id="btn-daily" data-i18n="daily">📅 Daily Challenge</button>
+        <button class="btn" id="btn-endless" data-i18n="endless">♾ Endless Lanterns</button>
+        <button class="btn" id="btn-rush" data-i18n="rush">⚡ Time Rush</button>
+        <button class="btn" id="btn-versus" data-i18n="versus">👥 2-Player Versus</button>
+      </nav>
+      <nav class="title-submenu">
+        <button class="btn btn-small" id="btn-achievements" data-i18n="achievements">🏆 Achievements</button>
+        <button class="btn btn-small" id="btn-gallery" data-i18n="gallery">🖼 Gallery</button>
+        <button class="btn btn-small" id="btn-stats" data-i18n="stats">📊 Statistics</button>
+        <button class="btn btn-small" id="btn-help" data-i18n="howTo">❓ How to Play</button>
+        <button class="btn btn-small" id="btn-settings" data-i18n="settings">⚙ Settings</button>
+        <button class="btn btn-small" id="btn-lang">中文 / EN</button>
+      </nav>
+      <div class="title-foot" id="title-foot"></div>
+    </div>
+  </section>
+
+  <!-- ============ LEVEL MAP ============ -->
+  <section id="screen-map" class="screen">
+    <header class="screen-head">
+      <button class="btn btn-small back-btn" data-back="title">← <span data-i18n="back">Back</span></button>
+      <h2 data-i18n="levelMapTitle">🗺 Lantern Map — 8 Scene Packs · 48 Levels</h2>
+      <div class="head-stats" id="map-stats"></div>
+    </header>
+    <div class="difficulty-row" id="difficulty-row"></div>
+    <div id="scene-packs"></div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="screen-game" class="screen">
+    <header id="hud">
+      <button class="btn btn-small" id="btn-quit">← <span data-i18n="quit">Quit</span></button>
+      <div class="hud-title">
+        <div id="hud-level-name">Night Market · Lv 1</div>
+        <div id="hud-mode-name">Campaign</div>
+      </div>
+      <div class="hud-box" id="hud-counter-box">
+        <div class="hud-label" data-i18n="remaining">REMAINING</div>
+        <div class="hud-value"><span id="hud-remaining">5</span><span class="hud-sub"> / <span id="hud-total">5</span></span></div>
+        <div class="hud-pips" id="hud-pips"></div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label" data-i18n="time">TIME</div>
+        <div class="hud-value" id="hud-timer">00:00</div>
+      </div>
+      <div class="hud-box" id="hud-combo-box">
+        <div class="hud-label" data-i18n="combo">COMBO</div>
+        <div class="hud-value" id="hud-combo">×0</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label" data-i18n="score">SCORE</div>
+        <div class="hud-value" id="hud-score">0</div>
+      </div>
+      <div class="hud-tools">
+        <button class="btn btn-tool" id="btn-hint">💡 <span data-i18n="hint">Hint</span> <b id="hint-count">3</b></button>
+        <button class="btn btn-tool" id="btn-magnifier">🔍 <span data-i18n="magnifier">Magnifier</span></button>
+        <button class="btn btn-tool" id="btn-pause">⏸ <span data-i18n="pause">Pause</span></button>
+        <button class="btn btn-tool" id="btn-sound">🔊</button>
+      </div>
+    </header>
+    <div id="progress-track"><div id="progress-fill"></div><span id="progress-text"></span></div>
+    <div id="versus-bar" class="hidden">
+      <div class="vs-player p1">🔵 <span data-i18n="player1">Player 1</span> — <span data-i18n="clickLeft">click LEFT picture</span>: <b id="vs-p1">0</b></div>
+      <div class="vs-mid" data-i18n="versusRace">first to find them all wins!</div>
+      <div class="vs-player p2">🔴 <span data-i18n="player2">Player 2</span> — <span data-i18n="clickRight">click RIGHT picture</span>: <b id="vs-p2">0</b></div>
+    </div>
+    <main id="boards">
+      <figure class="board-wrap">
+        <figcaption><span class="board-tag tag-a" data-i18n="original">ORIGINAL 原图</span><span class="board-found" id="found-left"></span></figcaption>
+        <div class="canvas-holder" id="holder-left">
+          <canvas id="canvas-left" width="640" height="480"></canvas>
+          <canvas id="overlay-left" width="640" height="480"></canvas>
+        </div>
+      </figure>
+      <div id="board-divider"><div class="divider-lantern">🏮</div><div class="divider-line"></div><div class="divider-diff" id="divider-diff">?</div></div>
+      <figure class="board-wrap">
+        <figcaption><span class="board-tag tag-b" data-i18n="twin">TWIN 双生图</span><span class="board-found" id="found-right"></span></figcaption>
+        <div class="canvas-holder" id="holder-right">
+          <canvas id="canvas-right" width="640" height="480"></canvas>
+          <canvas id="overlay-right" width="640" height="480"></canvas>
+        </div>
+      </figure>
+    </main>
+    <footer id="game-foot">
+      <span id="foot-message" data-i18n="footMsg">Click a difference on either picture. Wrong clicks cost time — combos earn bonus points!</span>
+      <span id="foot-types"></span>
+    </footer>
+    <div id="magnifier-lens" class="hidden"><canvas id="magnifier-canvas" width="220" height="220"></canvas></div>
+    <div id="toast" class="hidden"></div>
+    <canvas id="particles"></canvas>
+
+    <!-- pause overlay -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="card">
+        <h3 data-i18n="paused">⏸ Paused</h3>
+        <p data-i18n="pausedMsg">The lanterns wait for you.</p>
+        <button class="btn btn-hero" id="btn-resume" data-i18n="resume">▶ Resume</button>
+        <button class="btn" id="btn-restart" data-i18n="restart">↻ Restart Level</button>
+        <button class="btn" id="btn-pause-quit" data-i18n="quitToMap">🗺 Quit to Map</button>
+      </div>
+    </div>
+
+    <!-- settlement overlay -->
+    <div id="overlay-settle" class="overlay hidden">
+      <div class="card settle-card">
+        <div class="settle-ribbon" id="settle-ribbon">LEVEL COMPLETE!</div>
+        <div class="stars" id="settle-stars"><span>★</span><span>★</span><span>★</span></div>
+        <h3 id="settle-title">Night Market · Lv 1</h3>
+        <div class="settle-grid">
+          <div><div class="sg-label" data-i18n="timeUsed">Time</div><div class="sg-value" id="sg-time">0:00</div></div>
+          <div><div class="sg-label" data-i18n="accuracy">Accuracy</div><div class="sg-value" id="sg-acc">100%</div></div>
+          <div><div class="sg-label" data-i18n="bestCombo">Best Combo</div><div class="sg-value" id="sg-combo">×0</div></div>
+          <div><div class="sg-label" data-i18n="foundCount">Differences</div><div class="sg-value" id="sg-found">5/5</div></div>
+          <div><div class="sg-label" data-i18n="mistakes">Mistakes</div><div class="sg-value" id="sg-miss">0</div></div>
+          <div><div class="sg-label" data-i18n="hintsUsed">Hints Used</div><div class="sg-value" id="sg-hints">0</div></div>
+        </div>
+        <div class="settle-score"><span data-i18n="finalScore">FINAL SCORE</span><b id="sg-score">0</b></div>
+        <div class="settle-unlocks" id="settle-unlocks"></div>
+        <div class="settle-btns">
+          <button class="btn" id="btn-settle-map" data-i18n="levelMapBtn">🗺 Map</button>
+          <button class="btn" id="btn-settle-replay" data-i18n="replay">↻ Replay</button>
+          <button class="btn btn-hero" id="btn-settle-next" data-i18n="nextLevel">Next Level ▶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ACHIEVEMENTS ============ -->
+  <section id="screen-achievements" class="screen">
+    <header class="screen-head">
+      <button class="btn btn-small back-btn" data-back="title">← <span data-i18n="back">Back</span></button>
+      <h2 data-i18n="achievementsTitle">🏆 Achievement Wall</h2>
+      <div class="head-stats" id="ach-stats"></div>
+    </header>
+    <div id="achievement-grid"></div>
+  </section>
+
+  <!-- ============ GALLERY ============ -->
+  <section id="screen-gallery" class="screen">
+    <header class="screen-head">
+      <button class="btn btn-small back-btn" data-back="title">← <span data-i18n="back">Back</span></button>
+      <h2 data-i18n="galleryTitle">🖼 Lantern Gallery &amp; Difference Codex</h2>
+      <div class="head-stats" id="gallery-stats"></div>
+    </header>
+    <h3 class="section-title" data-i18n="codexTitle">Difference Codex — 8 kinds of trickery</h3>
+    <div id="codex-grid"></div>
+    <h3 class="section-title" data-i18n="collectedScenes">Collected Scenes</h3>
+    <div id="gallery-grid"></div>
+  </section>
+
+  <!-- ============ STATS ============ -->
+  <section id="screen-stats" class="screen">
+    <header class="screen-head">
+      <button class="btn btn-small back-btn" data-back="title">← <span data-i18n="back">Back</span></button>
+      <h2 data-i18n="statsTitle">📊 Your Lantern Ledger</h2>
+      <div class="head-stats"></div>
+    </header>
+    <div id="stats-grid"></div>
+    <div id="stats-scenes"></div>
+  </section>
+
+  <!-- ============ HELP ============ -->
+  <section id="screen-help" class="screen">
+    <header class="screen-head">
+      <button class="btn btn-small back-btn" data-back="title">← <span data-i18n="back">Back</span></button>
+      <h2 data-i18n="helpTitle">❓ How to Play</h2>
+      <div class="head-stats"></div>
+    </header>
+    <div class="help-body" id="help-body"></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="screen-settings" class="screen">
+    <header class="screen-head">
+      <button class="btn btn-small back-btn" data-back="title">← <span data-i18n="back">Back</span></button>
+      <h2 data-i18n="settingsTitle">⚙ Settings</h2>
+      <div class="head-stats"></div>
+    </header>
+    <div class="settings-body">
+      <label class="setting-row"><span data-i18n="soundFx">🔊 Sound effects</span><input type="checkbox" id="set-sound"></label>
+      <label class="setting-row"><span data-i18n="music">🎵 Ambient music</span><input type="checkbox" id="set-music"></label>
+      <label class="setting-row"><span data-i18n="hitRadius">🎯 Click tolerance</span>
+        <select id="set-radius"><option value="0.8">Tight</option><option value="1">Normal</option><option value="1.35">Generous</option></select></label>
+      <label class="setting-row"><span data-i18n="colorblind">👁 Color-vision assist (avoid red/green-only changes)</span><input type="checkbox" id="set-colorblind"></label>
+      <label class="setting-row"><span data-i18n="language">🌐 Language / 语言</span>
+        <select id="set-lang"><option value="en">English</option><option value="zh">中文</option></select></label>
+      <label class="setting-row"><span data-i18n="difficulty">🏮 Default difficulty</span>
+        <select id="set-difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option><option value="master">Master</option></select></label>
+      <div class="setting-row danger"><span data-i18n="resetSave">🗑 Reset all progress</span><button class="btn btn-small btn-danger" id="btn-reset" data-i18n="resetBtn">Reset</button></div>
+      <p class="settings-note" data-i18n="saveNote">Progress, stars, achievements and settings are saved automatically in your browser (localStorage). Fully offline — no network, no account.</p>
+    </div>
+  </section>
+</div>
+
+<script src="i18n.js"></script>
+<script src="audio.js"></script>
+<script src="scenes.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
