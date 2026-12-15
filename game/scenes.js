@@ -1,6 +1,6 @@
 /* Twin Lanterns — procedural vector scenes (zero external assets).
    Every scene is painted with Canvas 2D shapes: layered background
-   (sky / distant silhouettes / midground / ground) plus 40+ objects
+   (sky / distant silhouettes / midground / ground) plus 52 objects
    drawn by the object painters below. The same seed always paints
    the same picture, so twin panels are pixel-identical except for
    the injected differences. */
@@ -32,8 +32,8 @@ var SCENES = [
     sky: ['#1d2650', '#3a2a63', '#7a3b69'], ground: '#4a2c4f', ground2: '#5d3860', bg: 'roofs',
     palette: ['#e64545', '#f5a623', '#f7d154', '#2eb8a6', '#4a90d9', '#e56bb1', '#8e6cc8', '#ff7b54'],
     skyTypes: ['lantern', 'roundLantern', 'flag', 'balloon', 'kite'],
-    midTypes: ['stall', 'umbrella', 'sign', 'lantern', 'drum', 'roundLantern'],
-    groundTypes: ['crate', 'jar', 'basket', 'cat', 'drum', 'lantern', 'hat'] },
+    midTypes: ['stall', 'umbrella', 'sign', 'lantern', 'drum', 'roundLantern', 'pinwheel'],
+    groundTypes: ['crate', 'jar', 'basket', 'cat', 'drum', 'lantern', 'hat', 'person', 'pinwheel'] },
   { id: 'teahouse', en: 'Teahouse', zh: '茶馆', icon: '🍵',
     enDesc: 'Steaming teapots, paper windows and a very patient cat.',
     zhDesc: '冒着热气的茶壶、纸窗，和一只很有耐心的猫。',
@@ -41,7 +41,7 @@ var SCENES = [
     palette: ['#c0392b', '#1f7a6d', '#d9a441', '#5b7fa6', '#8e5aa8', '#d96c47', '#4e9a51', '#b5651d'],
     skyTypes: ['lantern', 'scroll', 'window', 'bird', 'fan'],
     midTypes: ['window', 'scroll', 'plant', 'clock', 'sign', 'lantern'],
-    groundTypes: ['teapot', 'cup', 'chair', 'table', 'jar', 'cat', 'plant'] },
+    groundTypes: ['teapot', 'cup', 'chair', 'table', 'jar', 'cat', 'plant', 'person'] },
   { id: 'study', en: 'The Study', zh: '书房', icon: '📚',
     enDesc: 'Towering bookshelves, scrolls and lamplight for night owls.',
     zhDesc: '高高的书架、卷轴，与夜猫子的灯光。',
@@ -49,15 +49,15 @@ var SCENES = [
     palette: ['#b03a2e', '#2471a3', '#229954', '#b7950b', '#7d3c98', '#ca6f1e', '#148f77', '#922b21'],
     skyTypes: ['window', 'scroll', 'clock', 'lamp', 'star'],
     midTypes: ['book', 'scroll', 'lamp', 'plant', 'sign', 'jar'],
-    groundTypes: ['book', 'chair', 'table', 'lamp', 'cat', 'crate', 'teapot'] },
+    groundTypes: ['book', 'chair', 'table', 'lamp', 'cat', 'crate', 'teapot', 'giftbox'] },
   { id: 'courtyard', en: 'Courtyard Garden', zh: '庭院', icon: '🌸',
     enDesc: 'Blossom trees, kites and mushrooms after spring rain.',
     zhDesc: '花树、风筝，和春雨后的蘑菇。',
     sky: ['#8fd0e8', '#b8e4f2', '#e8f7e0'], ground: '#5da85c', ground2: '#6fb96a', bg: 'garden',
     palette: ['#e56bb1', '#f5a623', '#e64545', '#7bc96f', '#4a90d9', '#f7d154', '#ff8fab', '#2eb8a6'],
     skyTypes: ['kite', 'bird', 'balloon', 'cloud', 'flag'],
-    midTypes: ['tree', 'lantern', 'umbrella', 'plant', 'sign', 'bird'],
-    groundTypes: ['flower', 'mushroom', 'cat', 'jar', 'basket', 'plant', 'hat'] },
+    midTypes: ['tree', 'lantern', 'umbrella', 'plant', 'sign', 'bird', 'pinwheel'],
+    groundTypes: ['flower', 'mushroom', 'cat', 'jar', 'basket', 'plant', 'hat', 'person'] },
   { id: 'harbor', en: 'Harbor at Dusk', zh: '港口', icon: '⛵',
     enDesc: 'Sails, gulls and lantern light dancing on the water.',
     zhDesc: '船帆、海鸥，与水面上跳舞的灯光。',
@@ -65,7 +65,7 @@ var SCENES = [
     palette: ['#e64545', '#f5a623', '#f7f3e8', '#2eb8a6', '#4a90d9', '#f7d154', '#e56bb1', '#ff7b54'],
     skyTypes: ['bird', 'cloud', 'flag', 'kite', 'star'],
     midTypes: ['boat', 'sail', 'lamp', 'lantern', 'sign', 'flag'],
-    groundTypes: ['fish', 'crate', 'basket', 'jar', 'boat', 'cat', 'hat'] },
+    groundTypes: ['fish', 'crate', 'basket', 'jar', 'boat', 'cat', 'hat', 'person'] },
   { id: 'snow-cabin', en: 'Snow Cabin', zh: '雪山小屋', icon: '⛄',
     enDesc: 'A glowing cabin, pine trees and one proud snowman.',
     zhDesc: '亮着灯的小屋、松树，和一个骄傲的雪人。',
@@ -73,15 +73,15 @@ var SCENES = [
     palette: ['#e64545', '#f5a623', '#2e7d5b', '#4a90d9', '#f7d154', '#e56bb1', '#8e6cc8', '#ff7b54'],
     skyTypes: ['star', 'moon', 'cloud', 'lantern', 'bird'],
     midTypes: ['tree', 'window', 'lamp', 'lantern', 'sign', 'hat'],
-    groundTypes: ['snowman', 'crate', 'mushroom', 'cat', 'jar', 'lantern', 'basket'] },
+    groundTypes: ['snowman', 'crate', 'mushroom', 'cat', 'jar', 'lantern', 'basket', 'giftbox', 'person'] },
   { id: 'market', en: 'Morning Market', zh: '菜市场', icon: '🥕',
     enDesc: 'Pumpkins, fish, flowers and the freshest colors in town.',
     zhDesc: '南瓜、鲜鱼、鲜花，和全城最新鲜的颜色。',
     sky: ['#ffe3a3', '#ffd98a', '#ffc46b'], ground: '#b07a45', ground2: '#c28a52', bg: 'market',
     palette: ['#e64545', '#f28c28', '#57a639', '#f7d154', '#e56bb1', '#4a90d9', '#8e6cc8', '#d96c47'],
     skyTypes: ['umbrella', 'flag', 'sign', 'balloon', 'bird'],
-    midTypes: ['stall', 'umbrella', 'sign', 'basket', 'lantern', 'hat'],
-    groundTypes: ['vegetable', 'pumpkin', 'fish', 'flower', 'crate', 'jar', 'bottle'] },
+    midTypes: ['stall', 'umbrella', 'sign', 'basket', 'lantern', 'hat', 'pinwheel'],
+    groundTypes: ['vegetable', 'pumpkin', 'fish', 'flower', 'crate', 'jar', 'bottle', 'person', 'giftbox'] },
   { id: 'observatory', en: 'Observatory', zh: '星空天文台', icon: '🔭',
     enDesc: 'Telescopes, planets and a sky full of secrets.',
     zhDesc: '望远镜、行星，和满天秘密的星空。',
@@ -89,14 +89,16 @@ var SCENES = [
     palette: ['#f5b942', '#e56bb1', '#4a90d9', '#2eb8a6', '#e64545', '#f7d154', '#8e6cc8', '#ff8fab'],
     skyTypes: ['star', 'moon', 'planet', 'cloud', 'kite'],
     midTypes: ['telescope', 'window', 'lantern', 'scroll', 'clock', 'sign'],
-    groundTypes: ['telescope', 'book', 'lamp', 'cat', 'crate', 'jar', 'chair'] }
+    groundTypes: ['telescope', 'book', 'lamp', 'cat', 'crate', 'jar', 'chair', 'giftbox'] }
 ];
 
 var FLIPPABLE = { cat: 1, bird: 1, fish: 1, boat: 1, sail: 1, teapot: 1, flag: 1, kite: 1,
-  telescope: 1, sign: 1, scroll: 1, chair: 1, lamp: 1, umbrella: 1, snowman: 1, fan: 1, hat: 1 };
+  telescope: 1, sign: 1, scroll: 1, chair: 1, lamp: 1, umbrella: 1, snowman: 1, fan: 1, hat: 1,
+  person: 1, pinwheel: 1 };
 var LIGHTABLE = { lantern: 1, roundLantern: 1, lamp: 1, window: 1, star: 1, sign: 1, moon: 1, planet: 1 };
 var PATTERNABLE = { lantern: 1, roundLantern: 1, umbrella: 1, jar: 1, balloon: 1, book: 1, flag: 1,
-  hat: 1, pumpkin: 1, cup: 1, basket: 1, drum: 1, kite: 1, planet: 1, sail: 1, fan: 1 };
+  hat: 1, pumpkin: 1, cup: 1, basket: 1, drum: 1, kite: 1, planet: 1, sail: 1, fan: 1,
+  pinwheel: 1, giftbox: 1 };
 
 /* ---------- backgrounds (identical for both twins) ---------- */
 function bgStars(ctx, rng, W, H, n, alpha) {
@@ -852,6 +854,65 @@ var PAINTERS = {
     ctx.fillStyle = '#f5b942'; circ(ctx, 0, 0, 3.4); ctx.fill();
     ctx.fillStyle = shade(o.color, -0.35);
     circ(ctx, -17, -24, 6); ctx.fill(); circ(ctx, 17, -24, 6); ctx.fill();
+  },
+  person: function (ctx, o) {
+    /* festival-goer: hat, coat, scarf and a shopping bag (asymmetric) */
+    ctx.strokeStyle = shade(o.color, -0.45); ctx.lineWidth = 6; ctx.lineCap = 'round';
+    line(ctx, -5, 16, -8, 34); line(ctx, 6, 16, 10, 34);
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#3a2c20'; ell(ctx, -9, 35, 6.4, 3); ctx.fill(); ell(ctx, 11, 35, 6.4, 3); ctx.fill();
+    ctx.fillStyle = o.color;
+    ctx.beginPath(); ctx.moveTo(-13, 18); ctx.quadraticCurveTo(-15, -8, -7, -14);
+    ctx.lineTo(8, -14); ctx.quadraticCurveTo(15, -6, 13, 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(o.color, -0.28); ctx.fillRect(-13, 12, 26, 6);
+    ctx.strokeStyle = shade(o.color, -0.18); ctx.lineWidth = 6.4; ctx.lineCap = 'round';
+    line(ctx, -11, -8, -20, 8); line(ctx, 12, -8, 21, 4);
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#f2c79b'; circ(ctx, -20, 10, 4); ctx.fill(); circ(ctx, 21, 6, 4); ctx.fill();
+    ctx.fillStyle = '#f5b942'; rr(ctx, 15, 8, 15, 17, 2.4); ctx.fill();
+    ctx.strokeStyle = '#a84e12'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(22.5, 8, 5.4, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = '#d64541'; circ(ctx, 22.5, 16, 4); ctx.fill();
+    ctx.fillStyle = '#f2c79b'; circ(ctx, 0, -23, 10.6); ctx.fill();
+    ctx.fillStyle = shade(o.color, -0.35); ell(ctx, 0, -31, 16, 4.6); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -31, 10.6, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f7d154'; ctx.fillRect(-10.6, -33.4, 21.2, 3.4);
+    ctx.fillStyle = '#2b1a12'; circ(ctx, -3.6, -23, 1.7); ctx.fill(); circ(ctx, 3.8, -23, 1.7); ctx.fill();
+    ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.arc(0, -19.4, 3.8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,150,160,0.85)'; circ(ctx, -7, -19, 2.8); ctx.fill(); circ(ctx, 7.4, -19, 2.8); ctx.fill();
+    ctx.fillStyle = '#e64545'; rr(ctx, -8, -15, 17, 6, 3); ctx.fill(); rr(ctx, 4, -10, 6, 13, 2.6); ctx.fill();
+  },
+  pinwheel: function (ctx, o) {
+    ctx.strokeStyle = '#8a5a1d'; ctx.lineWidth = 3.6; line(ctx, 0, 2, 0, 38);
+    var cols = [o.color, '#f7d154', shade(o.color, 0.38), '#fff7e8'];
+    for (var i = 0; i < 8; i++) {
+      var a = i * Math.PI / 4 + (o.seed % 10) * 0.06;
+      ctx.save(); ctx.translate(0, -12); ctx.rotate(a);
+      ctx.fillStyle = cols[i % 4];
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(15, -13, 25, -4); ctx.quadraticCurveTo(12, 3, 0, 0);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,58,26,0.4)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.restore();
+    }
+    patternMarks(ctx, o, 15);
+    ctx.fillStyle = '#d64541'; circ(ctx, 0, -12, 5.6); ctx.fill();
+    ctx.fillStyle = '#fff'; circ(ctx, -1.6, -13.8, 1.9); ctx.fill();
+  },
+  giftbox: function (ctx, o) {
+    ctx.fillStyle = o.color; rr(ctx, -24, -8, 48, 36, 3.4); ctx.fill();
+    patternMarks(ctx, o, 17);
+    ctx.fillStyle = shade(o.color, -0.24); rr(ctx, -27, -19, 54, 13, 3.4); ctx.fill();
+    ctx.fillStyle = '#f7d154'; ctx.fillRect(-4.4, -19, 8.8, 47);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-24, -8, 48, 4.4);
+    ctx.strokeStyle = '#f5b942'; ctx.lineWidth = 4.6;
+    ell(ctx, -10, -26, 10, 6.4); ctx.stroke();
+    ell(ctx, 10, -26, 10, 6.4); ctx.stroke();
+    ctx.fillStyle = '#e64545'; circ(ctx, 0, -22, 5.2); ctx.fill();
+    ctx.fillStyle = '#fff7e8'; rr(ctx, 9, 6, 17, 12, 2.4); ctx.fill();
+    ctx.fillStyle = '#a84e12'; ctx.font = 'bold 10px serif'; ctx.textAlign = 'center';
+    ctx.fillText(o.glyph || '喜', 17.5, 15.4);
   }
 };
 

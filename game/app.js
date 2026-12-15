@@ -27,9 +27,15 @@ var ACHIEVEMENTS = [
   { id: 'versus-win', icon: '🤝', en: 'Friendly Rivalry', zh: '友谊对决', enDesc: 'Finish a 2-Player Versus game.', zhDesc: '完成一场双人对战。' },
   { id: 'hard-clear', icon: '🪨', en: 'Hard Mode Hero', zh: '困难英雄', enDesc: 'Clear a level on Hard.', zhDesc: '以困难难度通关一关。' },
   { id: 'master-clear', icon: '🐉', en: 'Lantern Master', zh: '灯会大师', enDesc: 'Clear a level on Master.', zhDesc: '以大师难度通关一关。' },
-  { id: 'codex-all', icon: '📖', en: 'Codex Complete', zh: '图鉴大成', enDesc: 'Find all 8 kinds of difference.', zhDesc: '找齐全部 8 种差异类型。' },
+  { id: 'codex-all', icon: '📖', en: 'Codex Complete', zh: '图鉴大成', enDesc: 'Find all 9 kinds of difference.', zhDesc: '找齐全部 9 种差异类型。' },
   { id: 'perfect-12', icon: '🎯', en: 'Flawless Dozen', zh: '完美十二', enDesc: 'Find 12 differences with no mistakes.', zhDesc: '零点错找齐 12 处差异。' },
-  { id: 'score-5000', icon: '💰', en: 'Golden Ledger', zh: '金账本', enDesc: 'Reach 5,000 total score.', zhDesc: '总得分达到 5,000。' }
+  { id: 'score-5000', icon: '💰', en: 'Golden Ledger', zh: '金账本', enDesc: 'Reach 5,000 total score.', zhDesc: '总得分达到 5,000。' },
+  { id: 'glyph-5', icon: '🀄', en: 'Glyph Reader', zh: '读字人', enDesc: 'Spot 5 glyph swaps on lanterns, signs and scrolls.', zhDesc: '找齐 5 处灯笼/招牌/卷轴上的文字变化。' },
+  { id: 'daily-3', icon: '🗓', en: 'Three-Day Lantern', zh: '三日灯火', enDesc: 'Clear the Daily Challenge on 3 different days.', zhDesc: '在 3 个不同日期完成每日挑战。' },
+  { id: 'rush-fast', icon: '🌪', en: 'Lantern Hurricane', zh: '疾风骤雨', enDesc: 'Win Time Rush with 30+ seconds to spare.', zhDesc: '竞速模式获胜且剩余 30 秒以上。' },
+  { id: 'endless-10', icon: '🪐', en: 'Eternal Festival', zh: '不夜灯会', enDesc: 'Survive 10 Endless rounds.', zhDesc: '在无尽模式撑过 10 轮。' },
+  { id: 'master-stars', icon: '🏯', en: 'Master of Masters', zh: '大师之上', enDesc: 'Earn 3 stars on Master difficulty.', zhDesc: '以大师难度获得三星。' },
+  { id: 'versus-shutout', icon: '🥊', en: 'Clean Sweep', zh: '横扫双人局', enDesc: 'Win Versus while your rival finds none.', zhDesc: '双人对战获胜且对手一处未找到。' }
 ];
 
 function defaultSave() {
@@ -113,7 +119,9 @@ function checkMetaAchievements() {
   tryUnlock('full-map', clearedCount() >= 48);
   tryUnlock('diff-100', st.diffsFound >= 100);
   tryUnlock('diff-500', st.diffsFound >= 500);
-  tryUnlock('codex-all', Object.keys(st.typeCounts).length >= 8);
+  tryUnlock('codex-all', Object.keys(st.typeCounts).length >= 9);
+  tryUnlock('glyph-5', (st.typeCounts.glyph || 0) >= 5);
+  tryUnlock('daily-3', Object.keys(save.dailyDone).length >= 3);
   tryUnlock('score-5000', st.totalScore >= 5000);
   tryUnlock('combo-5', st.bestCombo >= 5);
   tryUnlock('combo-10', st.bestCombo >= 10);
@@ -222,7 +230,8 @@ function startGame(cfg) {
     hints: cfg.mode === 'versus' ? 0 : diffCfg.hints, hintsUsed: 0,
     elapsed: 0, timeLimit: timeLimit, timeLeft: timeLimit,
     paused: false, over: false, magnifier: false,
-    hintDiff: null, hintUntil: 0, wrongMarks: [], foundAt: {},
+    hintDiff: null, hintUntil: 0, hintTier: 0, hintTargetId: -1, hintExact: false,
+    wrongMarks: [], foundAt: {}, popups: [], ripples: [],
     round: cfg.round || 1, lastTickSecond: -1, startedAt: Date.now()
   };
   save.stats.gamesPlayed++; persist();
@@ -280,8 +289,9 @@ function updateHud() {
   $('found-left').textContent = '✓ ' + G.foundCount + '/' + total;
   $('found-right').textContent = '✓ ' + G.foundCount + '/' + total;
   if (G.mode === 'versus') {
-    $('vs-p1').textContent = Object.keys(G.foundP1).length + '/' + total;
-    $('vs-p2').textContent = Object.keys(G.foundP2).length + '/' + total;
+    var p1n = Object.keys(G.foundP1).length, p2n = Object.keys(G.foundP2).length;
+    $('vs-p1').textContent = p1n + '/' + total + (p1n > p2n ? ' 👑' : '');
+    $('vs-p2').textContent = p2n + '/' + total + (p2n > p1n ? ' 👑' : '');
   }
 }
 
@@ -335,8 +345,41 @@ function drawOverlaySide(ctx, side, now) {
     ctx.strokeStyle = 'rgba(245,185,66,' + (0.55 + pulse * 0.45) + ')';
     ctx.lineWidth = 3.4; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -now / 26;
     ctx.beginPath(); ctx.arc(hx, hy, 52 + pulse * 9, 0, Math.PI * 2); ctx.stroke();
+    if (G.hintExact) { /* tier-3 hint: pinpoint ring + crosshair */
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 4;
+      ctx.shadowColor = '#ff5252'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(hx, hy, 36, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx - 48, hy); ctx.lineTo(hx - 40, hy); ctx.moveTo(hx + 40, hy); ctx.lineTo(hx + 48, hy);
+      ctx.moveTo(hx, hy - 48); ctx.lineTo(hx, hy - 40); ctx.moveTo(hx, hy + 40); ctx.lineTo(hx, hy + 48);
+      ctx.stroke();
+    }
     ctx.restore();
   }
+  /* click ripples (both panels mirror the feedback) */
+  G.ripples = G.ripples.filter(function (r) { return now - r.at < 520; });
+  G.ripples.forEach(function (r) {
+    var age = Math.max(0, Math.min(1, (now - r.at) / 520));
+    ctx.save(); ctx.globalAlpha = (1 - age) * 0.9;
+    ctx.strokeStyle = r.color; ctx.lineWidth = 3.6 - age * 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, 8 + age * 40, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(r.x, r.y, 4 + age * 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  });
+  /* floating score popups */
+  G.popups = G.popups.filter(function (p) { return now - p.at < 1150; });
+  G.popups.forEach(function (p) {
+    if (p.side !== side) return;
+    var age = Math.max(0, Math.min(1, (now - p.at) / 1150));
+    ctx.save(); ctx.globalAlpha = 1 - age * age;
+    ctx.font = '900 27px sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(43,26,18,0.85)';
+    var py = p.y - 34 - age * 52;
+    ctx.strokeText(p.text, p.x, py);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, py);
+    ctx.restore();
+  });
   G.wrongMarks = G.wrongMarks.filter(function (m) { return now - m.at < 750; });
   G.wrongMarks.forEach(function (m) {
     if (m.side !== side) return;
@@ -401,6 +444,9 @@ function onBoardClick(side) {
         G.foundAt[best.id] = performance.now();
         G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
         G.score += 200 + G.combo * 25;
+        G.ripples.push({ x: pos.x, y: pos.y, at: performance.now(), color: side === 'left' ? '#5b9bff' : '#ff7a72' });
+        G.popups.push({ x: pos.x, y: pos.y, side: side, at: performance.now(),
+          text: (side === 'left' ? '🔵 +' : '🔴 +') + (200 + G.combo * 25), color: '#fff' });
         Sound.found(G.combo);
         burst(pos.clientX, pos.clientY, ['#5b9bff', '#ff7a72', '#f5b942', '#7ee2c8'], 22);
         registerFind(best);
@@ -414,9 +460,18 @@ function onBoardClick(side) {
       if (G.found[best.id]) { toast(L('alreadyFound'), 1300); return; }
       G.found[best.id] = true; G.foundCount++;
       G.foundAt[best.id] = performance.now();
+      if (G.hintTargetId === best.id) { G.hintTier = 0; G.hintTargetId = -1; G.hintExact = false; G.hintDiff = null; }
       G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
       var gained = 200 + G.combo * 30;
       G.score += gained;
+      G.ripples.push({ x: pos.x, y: pos.y, at: performance.now(), color: '#2ee6a8' });
+      G.popups.push({ x: pos.x, y: pos.y, side: side, at: performance.now(),
+        text: '+' + gained + (G.combo >= 3 ? ' 🔥×' + G.combo : ''), color: '#ffe9a8' });
+      if (G.mode === 'rush' && G.timeLeft !== null) {
+        G.timeLeft += 2;
+        G.popups.push({ x: pos.x, y: pos.y - 30, side: side, at: performance.now() + 140,
+          text: '+2s ⚡', color: '#7ee2c8' });
+      }
       Sound.found(G.combo);
       burst(pos.clientX, pos.clientY, ['#f5b942', '#ff8c42', '#2ee6a8', '#fff3c4'], 26);
       if (G.combo >= 3) toast(L('comboMsg', { n: G.combo, p: G.combo * 30 }), 1500);
@@ -434,6 +489,9 @@ function onBoardClick(side) {
       if (penalty && G.timeLeft !== null) G.timeLeft = Math.max(0, G.timeLeft - penalty);
       G.score = Math.max(0, G.score - DIFFICULTIES[G.difficulty].wrongScore);
       G.wrongMarks.push({ x: pos.x, y: pos.y, side: side, at: performance.now() });
+      G.ripples.push({ x: pos.x, y: pos.y, at: performance.now(), color: '#ff5252' });
+      if (penalty) G.popups.push({ x: pos.x, y: pos.y, side: side, at: performance.now(),
+        text: '−' + penalty + 's ✗', color: '#ff8a80' });
       var holder = $(side === 'left' ? 'holder-left' : 'holder-right');
       holder.classList.remove('shake'); void holder.offsetWidth; holder.classList.add('shake');
       Sound.wrong();
@@ -456,12 +514,15 @@ function endlessNextRound() {
   unlockAchievement('endless-3', G.round < 3);
   if (G.round >= 3) unlockAchievement('endless-3');
   if (G.round >= 6) unlockAchievement('endless-6');
+  if (G.round >= 10) unlockAchievement('endless-10');
   toast(L('endlessNext', { n: bonus }), 2600);
   Sound.win();
   burst(window.innerWidth / 2, window.innerHeight / 3, ['#f5b942', '#ff8c42', '#e56bb1', '#7ee2c8'], 70);
   var carry = { score: G.score, mistakes: G.mistakes, hintsUsed: G.hintsUsed, hints: G.hints,
     bestCombo: G.bestCombo, elapsed: G.elapsed, clicks: G.clicks };
-  startGame({ mode: 'endless', sceneIdx: Math.floor(Math.random() * 8), diffCount: 6,
+  /* escalation: each round hides one more difference, up to 12 */
+  startGame({ mode: 'endless', sceneIdx: Math.floor(Math.random() * 8),
+    diffCount: Math.min(12, 6 + G.round),
     seed: 'endless-' + Date.now() + '-' + (G.round + 1), round: G.round + 1, timeLeft: G.timeLeft });
   G.score = carry.score; G.mistakes = carry.mistakes; G.hintsUsed = carry.hintsUsed;
   G.hints = Math.min(5, carry.hints + 1); G.bestCombo = carry.bestCombo;
@@ -494,8 +555,19 @@ function finishGame(won, versusWinner) {
       }
     }
     if (G.mode === 'daily') { save.dailyDone[todaySeed()] = stars; unlockAchievement('daily-1', true); }
-    if (G.mode === 'rush') unlockAchievement('rush-win', true);
-    if (G.mode === 'versus') unlockAchievement('versus-win', true);
+    if (G.mode === 'rush') {
+      unlockAchievement('rush-win', true);
+      if ((G.timeLeft || 0) >= 30 && unlockAchievement('rush-fast', true))
+        unlocks.push('🌪 ' + (lang() === 'zh' ? '疾风骤雨' : 'Lantern Hurricane'));
+    }
+    if (G.mode === 'versus') {
+      unlockAchievement('versus-win', true);
+      var loser = versusWinner === 1 ? Object.keys(G.foundP2).length : Object.keys(G.foundP1).length;
+      if (loser === 0 && unlockAchievement('versus-shutout', true))
+        unlocks.push('🥊 ' + (lang() === 'zh' ? '横扫双人局' : 'Clean Sweep'));
+    }
+    if (G.difficulty === 'master' && stars === 3 && unlockAchievement('master-stars', true))
+      unlocks.push('🏯 ' + (lang() === 'zh' ? '大师之上' : 'Master of Masters'));
     if (G.difficulty === 'hard') unlockAchievement('hard-clear', true);
     if (G.difficulty === 'master') unlockAchievement('master-clear', true);
     if (unlockAchievement('first-light', true)) unlocks.push('🏮 ' + ACHIEVEMENTS[0][lang() === 'zh' ? 'zh' : 'en']);
@@ -556,16 +628,35 @@ setInterval(function () {
 }, 250);
 
 /* ---------- tools ---------- */
+/* Tiered hints: ① names the zone + kind, ② lantern glow, ③ pinpoint ring.
+   Repeated hints stay on the same difference until it is found. */
 function useHint() {
   if (!G || G.over || G.paused) return;
   if (G.hints <= 0) { toast(L('noHints')); Sound.wrong(); return; }
   var unfound = G.level.diffs.filter(function (d) { return !G.found[d.id]; });
   if (!unfound.length) return;
   G.hints--; G.hintsUsed++; save.stats.hintsUsed++; persist();
-  G.hintDiff = unfound[Math.floor(Math.random() * unfound.length)];
-  G.hintUntil = performance.now() + 2800;
+  var target = unfound.filter(function (d) { return d.id === G.hintTargetId; })[0];
+  if (!target) {
+    target = unfound[Math.floor(Math.random() * unfound.length)];
+    G.hintTargetId = target.id; G.hintTier = 0;
+  }
+  G.hintTier = Math.min(3, G.hintTier + 1);
   Sound.hint();
-  toast(L('hintGlow'), 2200);
+  if (G.hintTier === 1) {
+    var zone = (target.y < BOARD_H / 3 ? 'zoneTop' : target.y < BOARD_H * 2 / 3 ? 'zoneMid' : 'zoneBot') +
+      (target.x < BOARD_W / 2 ? 'Left' : 'Right');
+    var def = DIFF_TYPES.filter(function (x) { return x.id === target.type; })[0];
+    toast(L('hintTier1', { zone: L(zone), type: def.icon + ' ' + (lang() === 'zh' ? def.zh : def.en) }), 3400);
+  } else if (G.hintTier === 2) {
+    G.hintDiff = target; G.hintExact = false;
+    G.hintUntil = performance.now() + 3200;
+    toast(L('hintGlow'), 2200);
+  } else {
+    G.hintDiff = target; G.hintExact = true;
+    G.hintUntil = performance.now() + 6000;
+    toast(L('hintTier3'), 2600);
+  }
   updateHud();
 }
 function toggleMagnifier(force) {
@@ -625,7 +716,7 @@ function renderAchievements() {
 function renderGallery() {
   applyI18n();
   $('gallery-stats').innerHTML = '🖼 <b>' + SCENES.filter(function (_, i) { return sceneCleared(i) > 0; }).length + '/8</b> · 📖 <b>' +
-    Object.keys(save.stats.typeCounts).length + '/8</b>';
+    Object.keys(save.stats.typeCounts).length + '/' + DIFF_TYPES.length + '</b>';
   var codex = $('codex-grid'); codex.innerHTML = '';
   DIFF_TYPES.forEach(function (dt) {
     var card = document.createElement('div'); card.className = 'codex-card';
@@ -687,15 +778,15 @@ function renderHelp() {
   var zh = lang() === 'zh';
   $('help-body').innerHTML = zh ?
     '<h3>🏮 目标</h3><p>左右两幅图几乎一模一样，但右图被悄悄改动了几处。点击任意一幅图上的差异处，把它们全部找出来即可过关。HUD 会显示还剩几处、计时、连击与得分。</p>' +
-    '<h3>🔎 8 种差异</h3><ul><li>👻 消失术 / ✨ 不速之客——物件消失或凭空出现</li><li>🎨 变色龙——颜色改变（大师难度只有微差）</li><li>🐾 偷偷挪窝——位置移动</li><li>🔷 花纹魔术——条纹/圆点/格纹互换</li><li>🔭 大小变变变——放大或缩小</li><li>🪞 镜像翻转——朝向反转</li><li>🏮 灯火明暗——灯亮起或熄灭</li></ul>' +
-    '<h3>🎮 模式</h3><ul><li>🗺 闯关：8 个场景包 × 6 关，差异 3→12，星级评价解锁新场景</li><li>📅 每日挑战：日期种子，每天一关新图</li><li>♾ 无尽灯会：倒计时内连续找齐，每轮 +25 秒</li><li>⚡ 竞速：90 秒找齐 10 处</li><li>👥 双人对战：玩家 1 点左图、玩家 2 点右图，先找齐者胜</li></ul>' +
-    '<h3>💡 工具与技巧</h3><ul><li>💡 提示：让一处隐藏差异泛起灯光（次数有限）</li><li>🔍 放大镜：悬停放大查看细节（快捷键 M）</li><li>🔥 连击：连续找对不断点错，连击加分越高</li><li>✗ 点错会扣时间与分数，并清零连击</li><li>⏸ Esc 暂停，H 使用提示</li></ul>' +
+    '<h3>🔎 9 种差异</h3><ul><li>👻 消失术 / ✨ 不速之客——物件消失或凭空出现</li><li>🎨 变色龙——颜色改变（大师难度只有微差）</li><li>🐾 偷偷挪窝——位置移动</li><li>🔷 花纹魔术——条纹/圆点/格纹互换</li><li>🔭 大小变变变——放大或缩小</li><li>🪞 镜像翻转——朝向反转</li><li>🏮 灯火明暗——灯亮起或熄灭</li><li>🀄 文字变脸——灯笼/招牌/卷轴上的字换了</li></ul>' +
+    '<h3>🎮 模式</h3><ul><li>🗺 闯关：8 个场景包 × 6 关，差异 3→12，星级评价解锁新场景</li><li>📅 每日挑战：日期种子，每天一关新图</li><li>♾ 无尽灯会：倒计时内连续找齐，每轮 +25 秒且差异递增至 12 处</li><li>⚡ 竞速：90 秒找齐 10 处，每找对一处 +2 秒</li><li>👥 双人对战：玩家 1 点左图、玩家 2 点右图，先找齐者胜，领先者头戴皇冠</li></ul>' +
+    '<h3>💡 工具与技巧</h3><ul><li>💡 分级提示：①报方位与种类 ②灯光泛起 ③圆圈锁定确切位置（次数有限）</li><li>🔍 放大镜：悬停放大查看细节（快捷键 M）</li><li>🔥 连击：连续找对不断点错，连击加分越高</li><li>✗ 点错会扣时间与分数，并清零连击</li><li>⏸ Esc 暂停，H 使用提示</li></ul>' +
     '<h3>⭐ 星级</h3><p>通关 1 星；准确率高且少用提示 2 星；零提示、高准确、快速通关 3 星。进度自动保存，完全离线可玩。</p>'
     :
     '<h3>🏮 Goal</h3><p>The two pictures look identical — but the twin has been quietly altered. Click each difference on either picture and find them all to clear the level. The HUD shows how many remain, the timer, your combo and score.</p>' +
-    '<h3>🔎 8 kinds of difference</h3><ul><li>👻 Vanishing Act / ✨ Sudden Guest — objects disappear or appear</li><li>🎨 Color Swap — a color changes (only slightly on Master)</li><li>🐾 Sneaky Shuffle — an object moves</li><li>🔷 Pattern Twist — stripes, dots and checks trade places</li><li>🔭 Grow &amp; Shrink — size changes</li><li>🪞 Mirror Flip — facing reverses</li><li>🏮 Lantern Light — a light turns on or off</li></ul>' +
-    '<h3>🎮 Modes</h3><ul><li>🗺 Campaign: 8 scene packs × 6 levels, 3→12 differences, stars unlock new scenes</li><li>📅 Daily Challenge: a date-seeded level, new every day</li><li>♾ Endless Lanterns: clear round after round against the clock, +25s each round</li><li>⚡ Time Rush: find 10 differences in 90 seconds</li><li>👥 2-Player Versus: Player 1 clicks the LEFT picture, Player 2 the RIGHT — first to finish wins</li></ul>' +
-    '<h3>💡 Tools &amp; tips</h3><ul><li>💡 Hint: a lantern glow reveals one hidden difference (limited uses)</li><li>🔍 Magnifier: hover to zoom into details (key M)</li><li>🔥 Combo: consecutive finds without a mistake earn growing bonuses</li><li>✗ Wrong clicks cost time and score, and reset your combo</li><li>⏸ Esc pauses, H uses a hint</li></ul>' +
+    '<h3>🔎 9 kinds of difference</h3><ul><li>👻 Vanishing Act / ✨ Sudden Guest — objects disappear or appear</li><li>🎨 Color Swap — a color changes (only slightly on Master)</li><li>🐾 Sneaky Shuffle — an object moves</li><li>🔷 Pattern Twist — stripes, dots and checks trade places</li><li>🔭 Grow &amp; Shrink — size changes</li><li>🪞 Mirror Flip — facing reverses</li><li>🏮 Lantern Light — a light turns on or off</li><li>🀄 Glyph Swap — the character on a lantern, sign or scroll changes</li></ul>' +
+    '<h3>🎮 Modes</h3><ul><li>🗺 Campaign: 8 scene packs × 6 levels, 3→12 differences, stars unlock new scenes</li><li>📅 Daily Challenge: a date-seeded level, new every day</li><li>♾ Endless Lanterns: clear round after round against the clock, +25s each round and one more difference per round (up to 12)</li><li>⚡ Time Rush: find 10 differences in 90 seconds, +2s for every find</li><li>👥 2-Player Versus: Player 1 clicks the LEFT picture, Player 2 the RIGHT — first to finish wins, the leader wears a crown</li></ul>' +
+    '<h3>💡 Tools &amp; tips</h3><ul><li>💡 Tiered hints: ① zone + kind, ② lantern glow, ③ pinpoint ring (limited uses)</li><li>🔍 Magnifier: hover to zoom into details (key M)</li><li>🔥 Combo: consecutive finds without a mistake earn growing bonuses</li><li>✗ Wrong clicks cost time and score, and reset your combo</li><li>⏸ Esc pauses, H uses a hint</li></ul>' +
     '<h3>⭐ Stars</h3><p>Clear for 1 star; high accuracy with few hints earns 2; no hints, high accuracy and a fast clear earns 3. Progress saves automatically — fully offline.</p>';
 }
 function renderSettings() {
@@ -845,11 +936,18 @@ function applyShot(n) {
   document.head.appendChild(freeze);
   if (n === 1) {
     startGame({ mode: 'campaign', sceneIdx: 0, levelIdx: 3, diffCount: 8, seed: 'shot-main' });
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       G.found[G.level.diffs[i].id] = true; G.foundAt[G.level.diffs[i].id] = performance.now() - 900;
     }
-    G.foundCount = 3; G.combo = 3; G.bestCombo = 3; G.score = 1450; G.clicks = 4;
-    G.elapsed = 83; G.timeLeft = G.timeLimit - 83; G.hints = 2; G.hintsUsed = 1;
+    G.foundCount = 4; G.combo = 4; G.bestCombo = 4; G.score = 1870; G.clicks = 5; G.mistakes = 1;
+    G.elapsed = 83; G.timeLeft = G.timeLimit - 83; G.hints = 1; G.hintsUsed = 2;
+    /* tier-2 hint glow on a still-hidden difference + fresh find feedback */
+    G.hintDiff = G.level.diffs[5]; G.hintTier = 2; G.hintTargetId = G.level.diffs[5].id;
+    G.hintUntil = performance.now() + 600000;
+    var last = G.level.diffs[3];
+    G.ripples.push({ x: last.rx, y: last.ry, at: performance.now() - 120, color: '#2ee6a8' });
+    G.popups.push({ x: last.rx, y: last.ry, side: 'right', at: performance.now() - 150,
+      text: '+320 🔥×4', color: '#ffe9a8' });
     updateHud();
   } else if (n === 2) {
     /* rich map: plausible mid-journey progress, in-memory only */
@@ -866,6 +964,8 @@ function applyShot(n) {
     updateHud();
     finishGame(true);
     $('overlay-settle').classList.remove('hidden');
+    if (!$('settle-unlocks').innerHTML)
+      $('settle-unlocks').innerHTML = '🏮 New scene pack unlocked: ⛵ Harbor at Dusk<br>⭐ Three Stars · 🔥 Combo ×5';
   } else if (n === 4) {
     save.settings.difficulty = 'hard';
     startGame({ mode: 'versus', sceneIdx: 7, levelIdx: 5, diffCount: 12, seed: 'shot-versus', difficulty: 'hard' });
@@ -882,10 +982,11 @@ function applyShot(n) {
     G.hintDiff = G.level.diffs[8]; G.hintUntil = performance.now() + 600000;
     updateHud();
     toggleMagnifier(true);
-    /* park the lens over the right board for the screenshot */
+    $('toast').classList.add('hidden');
+    /* park the lens over a busy corner of the right board for the screenshot */
     setTimeout(function () {
       var rect = $('canvas-right').getBoundingClientRect();
-      var cx = rect.left + rect.width * 0.62, cy = rect.top + rect.height * 0.44;
+      var cx = rect.left + rect.width * 0.30, cy = rect.top + rect.height * 0.34;
       magnifierMove('right')({ clientX: cx, clientY: cy });
     }, 60);
   }
@@ -906,7 +1007,7 @@ function boot() {
   window.TwinLanterns = {
     generateLevel: generateLevel, SCENES: SCENES, DIFF_TYPES: DIFF_TYPES,
     getGame: function () { return G; }, getSave: function () { return save; },
-    startGame: startGame, version: '1.0.0'
+    startGame: startGame, version: '2.0.0'
   };
 }
 document.addEventListener('DOMContentLoaded', boot);

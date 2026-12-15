@@ -48,14 +48,17 @@ var DIFFICULTIES = {
 };
 var GLYPHS = ['福', '灯', '茶', '山', '月', '市', '书', '花', '星', '海', '雪', '春', '喜', '乐', '安', '梦'];
 
+/* 52 objects per picture in 6 depth rows (sky -> foreground). */
 var ROWS = [
-  { zone: 'sky',    y: 74,  n: 7, s: 0.8 },
-  { zone: 'sky',    y: 140, n: 8, s: 0.86 },
-  { zone: 'mid',    y: 216, n: 8, s: 0.96 },
-  { zone: 'mid',    y: 292, n: 8, s: 1.0 },
-  { zone: 'ground', y: 366, n: 8, s: 1.06 },
-  { zone: 'ground', y: 436, n: 7, s: 1.1 }
+  { zone: 'sky',    y: 72,  n: 8, s: 0.8 },
+  { zone: 'sky',    y: 140, n: 9, s: 0.86 },
+  { zone: 'mid',    y: 214, n: 9, s: 0.96 },
+  { zone: 'mid',    y: 290, n: 9, s: 1.0 },
+  { zone: 'ground', y: 364, n: 9, s: 1.06 },
+  { zone: 'ground', y: 436, n: 8, s: 1.1 }
 ];
+/* objects carrying a readable glyph: the 'glyph' difference swaps the character */
+var GLYPHABLE = { lantern: 1, sign: 1, book: 1, scroll: 1, bottle: 1, stall: 1 };
 
 function cloneObj(o) {
   var c = {};
@@ -110,7 +113,7 @@ function generateLevel(opts) {
     minDist -= 18;
   }
 
-  var typeCycle = shuffle(rng, ['vanish', 'color', 'move', 'pattern', 'scale', 'flip', 'light', 'appear']);
+  var typeCycle = shuffle(rng, ['vanish', 'color', 'move', 'pattern', 'scale', 'flip', 'light', 'appear', 'glyph']);
   var left = objects.map(cloneObj), right = objects.map(cloneObj);
   var diffs = [];
   targets.forEach(function (target, idx) {
@@ -119,9 +122,12 @@ function generateLevel(opts) {
     if (PATTERNABLE[target.type]) applicable.push('pattern');
     if (FLIPPABLE[target.type]) applicable.push('flip');
     if (LIGHTABLE[target.type]) applicable.push('light');
+    if (GLYPHABLE[target.type]) applicable.push('glyph');
     var wanted = typeCycle[idx % typeCycle.length];
     var dtype = applicable.indexOf(wanted) >= 0 ? wanted
       : applicable[Math.floor(rng() * applicable.length)];
+    /* glyph carriers are a minority of objects: bias so glyph swaps show up regularly */
+    if (dtype !== 'glyph' && applicable.indexOf('glyph') >= 0 && rng() < 0.3) dtype = 'glyph';
     var mx = target.x, my = target.y;
     if (dtype === 'vanish') { R.visible = false; }
     else if (dtype === 'appear') { L.visible = false; }
@@ -160,6 +166,10 @@ function generateLevel(opts) {
     }
     else if (dtype === 'flip') { R.flip = !target.flip; }
     else if (dtype === 'light') { R.lit = !target.lit; }
+    else if (dtype === 'glyph') {
+      var glyphs = GLYPHS.filter(function (g) { return g !== target.glyph; });
+      R.glyph = glyphs[Math.floor(rng() * glyphs.length)];
+    }
     diffs.push({
       id: idx, type: dtype, objType: target.type, objId: target.id,
       x: mx, y: my, lx: L.x, ly: L.y, rx: R.x, ry: R.y,

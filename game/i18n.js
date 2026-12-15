@@ -19,7 +19,7 @@ var I18N = {
     mistakes: 'Mistakes', hintsUsed: 'Hints Used', finalScore: 'FINAL SCORE',
     levelMapBtn: '🗺 Map', replay: '↻ Replay', nextLevel: 'Next Level ▶',
     achievementsTitle: '🏆 Achievement Wall', galleryTitle: '🖼 Lantern Gallery & Difference Codex',
-    codexTitle: 'Difference Codex — 8 kinds of trickery', collectedScenes: 'Collected Scenes',
+    codexTitle: 'Difference Codex — 9 kinds of trickery', collectedScenes: 'Collected Scenes',
     statsTitle: '📊 Your Lantern Ledger', helpTitle: '❓ How to Play', settingsTitle: '⚙ Settings',
     soundFx: '🔊 Sound effects', music: '🎵 Ambient music', hitRadius: '🎯 Click tolerance',
     colorblind: '👁 Color-vision assist (avoid red/green-only changes)', language: '🌐 Language / 语言',
@@ -32,6 +32,11 @@ var I18N = {
     newAchievement: '🏆 Achievement unlocked: ', newScene: '🏮 New scene pack unlocked: ',
     wrongClick: '✗ Not a difference! −{n}s', alreadyFound: 'Already found that one',
     hintGlow: '💡 A lantern glows near a hidden difference…', noHints: 'No hints left!',
+    hintTier1: '💡 Hint ①: a {type} hides in the {zone} — hint again to narrow it down',
+    hintTier3: '💡 Hint ③: pinpointed! The ring marks the exact spot',
+    zoneTopLeft: 'upper left', zoneTopRight: 'upper right', zoneMidLeft: 'middle left',
+    zoneMidRight: 'middle right', zoneBotLeft: 'lower left', zoneBotRight: 'lower right',
+    rushBonus: '⚡ +2s on the clock!', versusLead: '👑',
     magnifierOn: '🔍 Magnifier on — hover a picture to zoom', magnifierOff: 'Magnifier off',
     comboMsg: '🔥 Combo ×{n}! +{p} bonus', starsTotal: 'stars', levelsDone: 'levels cleared',
     diffsFound: 'differences found', totalScore: 'total score', locked: 'Locked — clear the previous pack',
@@ -41,7 +46,7 @@ var I18N = {
     hardDesc: 'Subtle differences, wrong clicks −10s & cost score, 2 hints.',
     masterDesc: 'No hints, tiny color shifts & flips, wrong clicks −15s. For lantern masters.',
     round: 'Round', endlessNext: '🏮 Round cleared! +{n}s on the clock — next scene…',
-    rushGoal: 'Find them all before the lanterns burn out!',
+    rushGoal: 'Find 10 in 90 seconds — every find adds +2s before the lanterns burn out!',
     dailyDone: 'Daily challenge cleared — come back tomorrow for a new one!',
     typesInLevel: 'Hiding here: ', andMore: '…'
   },
@@ -63,7 +68,7 @@ var I18N = {
     mistakes: '点错', hintsUsed: '提示次数', finalScore: '最终得分',
     levelMapBtn: '🗺 地图', replay: '↻ 重玩', nextLevel: '下一关 ▶',
     achievementsTitle: '🏆 成就墙', galleryTitle: '🖼 双灯图鉴与差异图鉴',
-    codexTitle: '差异图鉴 — 8 种小把戏', collectedScenes: '已收藏场景',
+    codexTitle: '差异图鉴 — 9 种小把戏', collectedScenes: '已收藏场景',
     statsTitle: '📊 你的灯会账本', helpTitle: '❓ 玩法说明', settingsTitle: '⚙ 设置',
     soundFx: '🔊 音效', music: '🎵 环境音乐', hitRadius: '🎯 点击容错',
     colorblind: '👁 色觉辅助（避开纯红绿差异）', language: '🌐 Language / 语言',
@@ -76,6 +81,11 @@ var I18N = {
     newAchievement: '🏆 解锁成就：', newScene: '🏮 解锁新场景包：',
     wrongClick: '✗ 不是差异！−{n} 秒', alreadyFound: '这一处已经找到了',
     hintGlow: '💡 一盏灯在隐藏差异附近亮起…', noHints: '提示用完了！',
+    hintTier1: '💡 提示①：{zone}藏着一处{type}——再点提示可缩小范围',
+    hintTier3: '💡 提示③：已锁定！圆圈标出确切位置',
+    zoneTopLeft: '左上方', zoneTopRight: '右上方', zoneMidLeft: '左中部',
+    zoneMidRight: '右中部', zoneBotLeft: '左下方', zoneBotRight: '右下方',
+    rushBonus: '⚡ 时钟 +2 秒！', versusLead: '👑',
     magnifierOn: '🔍 放大镜开启——悬停图片查看', magnifierOff: '放大镜关闭',
     comboMsg: '🔥 连击 ×{n}！+{p} 奖励', starsTotal: '颗星', levelsDone: '关已通',
     diffsFound: '处差异已找到', totalScore: '总得分', locked: '未解锁——先通关前一个场景包',
@@ -85,7 +95,7 @@ var I18N = {
     hardDesc: '差异细微，点错 −10 秒并扣分，2 次提示。',
     masterDesc: '无提示、颜色微差与翻转，点错 −15 秒。灯会大师专属。',
     round: '第 {n} 轮', endlessNext: '🏮 本轮找齐！+{n} 秒——下一场景…',
-    rushGoal: '在灯火熄灭前找齐全部差异！',
+    rushGoal: '90 秒找齐 10 处——每找对一处 +2 秒，赶在灯火熄灭前！',
     dailyDone: '每日挑战已完成——明天再来新的一关！',
     typesInLevel: '本关藏着：', andMore: '…'
   }
@@ -107,7 +117,9 @@ var DIFF_TYPES = [
   { id: 'flip',    icon: '🪞', en: 'Mirror Flip',     zh: '镜像翻转',
     enDesc: 'An asymmetric object turns to face the other way.', zhDesc: '不对称的物件转头朝向另一边。' },
   { id: 'light',   icon: '🏮', en: 'Lantern Light',   zh: '灯火明暗',
-    enDesc: 'A lantern, window or lamp lights up — or goes dark.', zhDesc: '灯笼、窗户或台灯亮起——或熄灭。' }
+    enDesc: 'A lantern, window or lamp lights up — or goes dark.', zhDesc: '灯笼、窗户或台灯亮起——或熄灭。' },
+  { id: 'glyph',   icon: '🀄', en: 'Glyph Swap',      zh: '文字变脸',
+    enDesc: 'The character written on a lantern, sign, book or scroll changes.', zhDesc: '灯笼、招牌、书本或卷轴上的字悄悄换了。' }
 ];
 
 function t(lang, key, vars) {
